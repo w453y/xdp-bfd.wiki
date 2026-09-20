@@ -1,23 +1,46 @@
 # xdp-bfd
 
-BFD with the fast path in XDP, for use standalone or as a data plane for
-FRR's bfdd. The [README](https://github.com/w453y/xdp-bfd) covers what it
-is and how to start it; everything that takes longer than a paragraph is
-here.
+BFD that keeps its timers in the kernel.
 
-- **[Deployment](Deployment)** - what to set before running it in anger,
-  and the FRR versions it needs.
-- **[Limitations](Limitations)** - where this deviates from stock bfdd or
-  from the RFC, and why.
-- **[RFC conformance](RFC-conformance)** - what is implemented per RFC,
-  with the two deviations named.
-- **[Supported kernels](Supported-kernels)** - which distributions and
-  kernels the object loads on, measured rather than assumed.
-- **[Security model](Security-model)** - the threat model, what the fast
-  path does with a hostile packet, and what a flood costs.
-- **[Testing](Testing)** - the suites, what each needs, and what only the
+A userspace BFD daemon has to wake up, be scheduled, and write a packet
+before its peer's detection timer expires. Under load that stops being
+reliable, and sessions flap for reasons that have nothing to do with the
+link. xdp-bfd moves transmission and detection into the driver path and
+softirq, so a 50 ms interval survives a box that is busy.
+
+It is not a replacement for bfdd. FRR still owns the sessions, the
+configuration and the state you see in `show bfd peer`; this runs
+underneath as the data plane bfdd offloads to. It also runs standalone
+with a static session, which is mostly useful for testing.
+
+**Start here:** [Installation](Installation), then
+[Deployment](Deployment).
+
+### Running it
+
+- [Installation](Installation) - packages, building, what it needs.
+- [Deployment](Deployment) - wiring it to FRR, in the right order, and
+  checking that the fast path is actually carrying the traffic.
+- [Monitoring](Monitoring) - the statistics snapshot and what each
+  counter means.
+- [Troubleshooting](Troubleshooting) - sessions that will not come up,
+  and the handful of ways this goes wrong in practice.
+
+### Knowing what you are running
+
+- [Limitations](Limitations) - where this differs from stock bfdd, and
+  what it will refuse to do.
+- [RFC conformance](RFC-conformance) - what is implemented, per RFC.
+- [Supported kernels](Supported-kernels) - where the object is known to
+  load, measured rather than assumed.
+- [Security model](Security-model) - what the fast path does with a
+  hostile packet, and what a flood costs.
+
+### Working on it
+
+- [Testing](Testing) - the suites, what each needs, and what only a
   testbed can reach.
 
-Measurements, the benchmark captures and the instruments that produced
-them live on the
+Benchmark captures, the per-distro load records and the instruments that
+produced them are on the
 [docs branch](https://github.com/w453y/xdp-bfd/tree/docs).

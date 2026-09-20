@@ -1,29 +1,140 @@
 # Deployment
 
-- **Reserve the dplane port** from the ephemeral range
-  (`net.ipv4.ip_local_reserved_ports = 50700`). A bfdd dplane client
-  retrying against a missing listener can TCP self-connect and
-  permanently steal the port, which `SO_REUSEADDR` does not recover. Do
-  not also reserve 65472-65535: the engine binds its own session slots
-  there, and `ip_local_reserved_ports` blocks explicit `bind()` too.
-- **`--dp-hold <sec>`** keeps wire sessions alive across a bfdd restart,
-  adopting them again by address pair with discriminator continuity and
-  tearing them down at the deadline if bfdd never returns. Default 0
-  preserves drop-and-recreate.
-- **`--deadman-us <usec>`** bounds how long the fast path will answer for
-  an engine that has stopped making progress. Default 1s; 0 disables.
-- **`--demand-poll-us <usec>`** bounds how long a demanding session may go
-  without verifying its path. Default 1s; 0 disables.
-- **Echo needs the neighbour to forward.** An echo packet is
-  self-addressed, so the far end loops it back only with forwarding
-  enabled for that family.
-- **A keychain key needs its algorithm set explicitly.** bfdd selects
-  only `cleartext` or `hmac-sha-1`, and a key defaults to neither.
-  Configuring `key-string` alone leaves the session unauthenticated
-  while `show bfd peer` still reports authentication configured.
+This walks through putting the engine under an existing FRR, checking
+that it is really carrying the traffic, and the settings worth changing
+afterwards.
 
-Several bfdd fixes this work depends on are upstream but absent from
-packaged releases up to 10.5.1. On those, prefer the TCP transport
-(`unixc:` client mode fails every connect), and with more than about 20
-peers add them via vtysh after the data plane connects rather than from
-`frr.conf`.
+## 1. Reserve the data-plane port
+
+Do this first, before anything binds it.
+
+```
+# /etc/sysctl.d/50-xdp-bfd.conf   (the package ships this)
+net.ipv4.ip_local_reserved_ports = 50700
+```
+
+bfdd connects to the engine on 50700. If the engine is not listening
+when bfdd retries, and the kernel has handed 50700 out as an ephemeral
+source port, bfdd's connect can **self-connect**: one socket ends up
+connected to itself, holding the port. `SO_REUSEADDR` does not recover
+from it and the engine can never bind again until something is killed.
+Reserving the port keeps the ephemeral allocator away from it.
+
+Do **not** also reserve 65472-65535. The engine binds its own per-session
+source ports in that range, and `ip_local_reserved_ports` blocks explicit
+`bind()` as well as ephemeral allocation, so reserving it breaks the
+thing you are trying to protect.
+
+## 2. Point bfdd at the engine
+
+```
+# /etc/frr/daemons
+bfdd=yes
+bfdd_options="  --daemon -A 127.0.0.1 --dplaneaddr ipv4c:127.0.0.1:50700"
+```
+
+The package drops this as `examples/frr-daemons.snippet`.
+
+## 3. Start the engine before FRR
+
+Order matters. bfdd tries its data-plane connection at startup, and if
+nothing answers it falls back to serving sessions in software; it will
+reconnect, but you will spend the gap wondering why nothing is
+offloaded.
+
+```
+# /etc/xdp-bfd/engine.conf
+XDP_BFD_ARGS="--dplane 50700 --dp-peer frr --kernel-tx eth0 --stats-dump /tmp/bfd_tx_stats.json"
+```
+
+```
+sudo systemctl enable --now xdp-bfd
+sudo systemctl restart frr
+```
+
+`--kernel-tx` names the interface to attach XDP to. **Without it the
+engine still serves bfdd, but entirely in software**, which forfeits the
+reason to run it. Give it the interface your BFD peers are reached over;
+others are attached as bfdd places sessions on them.
+
+`--stats-dump` is not required, but without it `SIGUSR1` has nowhere to
+write and [Monitoring](Monitoring) has nothing to read.
+
+## 4. Check that the fast path is actually carrying it
+
+The engine says what it attached to, and in which mode:
+
+```
+kernel-tx: dead-man gate at 1000000us
+kernel-tx: XDP attached to ens19 (native mode, link)
+dplane: listening on 127.0.0.1:50700 (bfdd: ipv4c:127.0.0.1:50700)
+dplane: bfdd connected
+```
+
+`bfdd connected` is the line that matters. Without it the engine is
+running and idle while bfdd serves everything itself.
+
+Then confirm from the engine's own view, not just from `show bfd peer`,
+which looks identical either way:
+
+```
+sudo pkill -USR1 -x xdp-bfd
+python3 -c 'import json;d=json.load(open("/tmp/bfd_tx_stats.json"));print(d["kernel_tx"], d["sessions_up"], "/", d["sessions_configured"])'
+True 64 / 64
+```
+
+`kernel_tx: true` and a session count that matches bfdd's means the
+offload is live. If `sessions_configured` is short of what bfdd has, see
+[Troubleshooting](Troubleshooting).
+
+## Tuning
+
+Defaults are chosen to be safe rather than fast; most deployments change
+nothing.
+
+**`--dp-hold <seconds>`** keeps sessions on the wire across a bfdd
+restart. The engine adopts them again by address pair, keeping their
+discriminators, and tears them down at the deadline if bfdd never comes
+back. Default 0, which drops and recreates. Set it to a few seconds if
+you restart FRR on a live box and do not want the peers to notice.
+
+**`--deadman-us <usec>`** bounds how long the fast path keeps answering
+for an engine that has stopped making progress. If userspace wedges, the
+kernel would otherwise go on replying forever and the peer would never
+learn anything is wrong. Default 1 s; 0 disables it.
+
+**`--demand-poll-us <usec>`** bounds how long a demand-mode session may
+go without verifying the path. Default 1 s; 0 restores stock bfdd
+behaviour, which is to never verify. Never faster than the session's own
+detection budget.
+
+**Scheduling.** The packaged unit runs the engine `SCHED_FIFO`.
+Detection and the heartbeat run in the userspace loop, so under a softirq
+flood that loop has to stay schedulable or the dead-man gate trips and
+the fast path stops answering. On the testbed the gate never tripped even
+at the RX ceiling without this, so it is headroom rather than a fix for
+anything observed.
+
+## Two things that will bite you
+
+**Echo needs the neighbour to forward.** An echo packet is
+self-addressed: it only comes back if the far end forwards for that
+family. With forwarding off, nothing returns and echo looks broken when
+it is configured correctly.
+
+**A keychain key needs its algorithm set explicitly.** bfdd only selects
+a key whose algorithm is `cleartext` or `hmac-sha-1`, and a key defaults
+to neither. Configure `key-string` alone and the session runs
+**unauthenticated** while `show bfd peer` still reports authentication as
+configured:
+
+```
+key chain example
+ key 1
+  key-string secret
+  cryptographic-algorithm hmac-sha-1   <- without this, nothing is signed
+```
+
+Also read [Limitations](Limitations) before enabling authentication on an
+offloaded session: stock bfdd cannot carry the keys to the data plane
+yet, and this engine fails closed rather than sending them in the clear.

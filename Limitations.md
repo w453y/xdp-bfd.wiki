@@ -1,23 +1,68 @@
 # Limitations
 
-- **Authentication is unavailable through stock FRR.** `bfddp_session_msg`
-  has no field to carry the key, and bfdd offloads an authenticated
-  session anyway, then sends it unauthenticated while `show bfd peer`
-  reports otherwise. This engine fails closed against that, so such a
-  session never comes up. Keep authenticated sessions off the data plane
-  until the bfddp key extension lands.
-- **Keyed SHA1 follows bfdd, not RFC 5880 s6.7.4.** The RFC computes a
-  plain SHA1 with the key in the Auth Key/Hash field; bfdd zeroes that
-  field and computes an HMAC. They do not interoperate, and bfdd is the
-  control plane on one side of every session here.
-- **Keyed MD5 (types 2 and 3) is not implemented,** because no bfdd
-  keychain algorithm maps onto those types.
-- **Demand mode verifies the path on a timer, where stock bfdd does
-  not.** A demanding system holds its detection timer, so without this
-  nothing could ever take such a session down. `--demand-poll-us` sets
-  how long it may go unverified (default 1s, never faster than the
-  session's own detect budget); 0 restores bfdd's behaviour.
-- **Two of these engines must not face each other.** RX-clocked TX has no
-  clock of its own, so two `--kernel-tx` sides transmit as fast as they
-  can process frames. Against bfdd this is bounded, because bfdd paces
-  from its own timer.
+What this will not do, and why. Most of these are consequences of sitting
+underneath bfdd rather than replacing it.
+
+## Authentication cannot be driven by stock FRR
+
+The data-plane protocol has nowhere to put a key. `bfddp_session_msg`
+carries everything else about a session and leaves authentication as a
+`TODO` upstream, and bfdd offloads an authenticated session anyway: it
+hands it over, the data plane has no key, and the session runs in the
+clear while `show bfd peer` reports authentication as enabled.
+
+This engine refuses that. A session it cannot protect never comes up,
+which is loud and safe rather than quiet and wrong. Authentication itself
+works and is exercised end to end in the test suite; it is the transport
+for the keys that is missing.
+
+**Keep authenticated sessions off the data plane until the key extension
+lands upstream.** The work to add it is
+[FRR #23331](https://github.com/FRRouting/frr/pull/23331).
+
+## Keyed SHA1 follows bfdd, not the RFC
+
+RFC 5880 s6.7.4 places the key in the Auth Key/Hash field, takes a plain
+SHA1 over the whole packet, and writes the digest back into that field.
+bfdd zeroes the field and computes an HMAC instead. The two do not
+interoperate.
+
+bfdd is the control plane on one side of every session here, so this
+follows bfdd. Against another FRR it is correct; against a conforming
+implementation it will not authenticate. Filed as
+[FRR #23274](https://github.com/FRRouting/frr/issues/23274).
+
+## No keyed MD5
+
+Types 2 and 3 are not implemented, because no bfdd keychain algorithm
+maps onto them. Nothing that bfdd can configure can reach this path.
+
+## Demand mode verifies the path; stock bfdd does not
+
+A system in demand mode holds its detection timer, which is what demand
+mode is for. Taken literally that means nothing can ever bring such a
+session down, because the timer that would notice is the one being held.
+
+So a demanding session here polls periodically to confirm the path is
+still there. `--demand-poll-us` sets the bound, never faster than the
+session's own detection budget; `0` restores bfdd's behaviour exactly.
+This is a deliberate deviation from RFC 5880 s6.6 in the safe direction,
+and it is the only place this engine sends something bfdd would not.
+
+## 64 sessions
+
+`BFD_MAX_SESSIONS` is 64. bfdd will register more and the surplus stays
+in software or stays down; the engine logs `session table full`. Raising
+it is a recompile, not a configuration change, and the maps are sized
+from it.
+
+## Two of these must not face each other
+
+Transmission from the fast path is clocked by reception: the program
+answers packets as they arrive. Two such engines pointed at each other
+have no clock between them and will transmit as fast as they can process
+frames.
+
+Against bfdd this is bounded, because bfdd paces from its own timer, and
+that is the deployment this is built for. Standalone mode with
+`--kernel-tx` on both ends is a test configuration, not a supported one.
