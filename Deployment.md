@@ -66,10 +66,15 @@ The engine says what it attached to, and in which mode:
 
 ```
 kernel-tx: dead-man gate at 1000000us
-kernel-tx: XDP attached to ens19 (native mode, link)
+kernel-tx: XDP attached to eth0 (native mode, link)
 dplane: listening on 127.0.0.1:50700 (bfdd: ipv4c:127.0.0.1:50700)
 dplane: bfdd connected
 ```
+
+`native mode` means the driver supports XDP directly. `generic mode`
+means it does not and the kernel is emulating, which still works and is
+still faster than userspace, but is not what the numbers elsewhere were
+measured on.
 
 `bfdd connected` is the line that matters. Without it the engine is
 running and idle while bfdd serves everything itself.
@@ -111,9 +116,9 @@ detection budget.
 **Scheduling.** The packaged unit runs the engine `SCHED_FIFO`.
 Detection and the heartbeat run in the userspace loop, so under a softirq
 flood that loop has to stay schedulable or the dead-man gate trips and
-the fast path stops answering. On the testbed the gate never tripped even
-at the RX ceiling without this, so it is headroom rather than a fix for
-anything observed.
+the fast path stops answering. In testing here the gate never tripped
+even at the receive ceiling without it, so treat it as headroom for a
+busy box rather than a fix for anything observed.
 
 ## Two things that will bite you
 

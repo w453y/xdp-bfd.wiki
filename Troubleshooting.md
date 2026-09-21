@@ -1,7 +1,7 @@
 # Troubleshooting
 
-Symptoms first. Most of these have been hit on a real testbed rather than
-imagined.
+Symptoms first. These are the ways this has actually gone wrong, not a
+list of things that might.
 
 ## The session stays Down, and the engine knows about it
 
@@ -80,7 +80,8 @@ python3 -m json.tool /tmp/bfd_tx_stats.json | head -12
 It is written on `SIGUSR1`, not continuously, and only if the engine was
 started with `--stats-dump`. A file with an old timestamp usually means
 an engine that was restarted without the flag, leaving the previous
-one's file behind, which will happily claim a full mesh for days. Check
+one's file behind, which will happily report every session up for days.
+Check
 the age before believing it:
 
 ```

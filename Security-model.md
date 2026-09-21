@@ -2,8 +2,15 @@
 
 This document states the threat model xdp-bfd is built against, what the
 fast path does with a hostile packet, and what a packet flood costs. The
-numbers are measured on the project testbed; where a defence has a trade,
-the trade is named rather than hidden.
+numbers come from one testbed, so read the per-frame costs rather than
+the packets per second: a pps figure is a property of that machine's NIC
+and CPU, while nanoseconds per frame times your own line rate is the
+answer for yours. Where a defence has a trade, the trade is named rather
+than hidden.
+
+Session counts below are given as a fraction of 64 because that is the
+size of the fabric they were measured on; what matters is whether any
+session was lost, not the denominator.
 
 ## Threat model
 

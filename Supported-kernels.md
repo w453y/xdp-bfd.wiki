@@ -38,7 +38,7 @@ is separate and is a build-host property, not a runtime one.
 | Debian 11 / 5.10 | not captured | vanilla 5.10, below the feature bar; expected to refuse. Live capture was blocked by the bullseye archive being EOL, which is itself a reason to drop it |
 
 The object is byte-identical across the packaging and hardening changes on
-a given toolchain (md5 confirmed equal on the DUT and on every distro tested); the load
+a given toolchain (md5 confirmed equal on the build host and on every distribution tested); the load
 result is a function of the kernel's BPF feature set, not the package or
 the version string.
 
