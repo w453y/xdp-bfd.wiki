@@ -8,6 +8,7 @@
 
 **Reference**
 
+- [FRR compatibility](FRR-compatibility)
 - [Limitations](Limitations)
 - [RFC conformance](RFC-conformance)
 - [Supported kernels](Supported-kernels)

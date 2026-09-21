@@ -41,9 +41,16 @@ unit grants: `CAP_BPF`, `CAP_PERFMON`, `CAP_NET_ADMIN` and `CAP_NET_RAW`.
 
 ## Which FRR
 
-Any FRR with `bfdd` and the data-plane socket, which is 8.4 onwards. Some
-fixes this depends on are upstream but missing from packaged releases up
-to **10.5.1**; on those, use the TCP transport rather than `unixc:`, and
-add more than about twenty peers through vtysh after the data plane has
-connected rather than from `frr.conf`. Newer FRR needs neither
-workaround.
+**10.1.2 or newer.** Anything older loops connecting and disconnecting on
+the data plane channel and never brings a session up.
+
+Use the TCP transport, not `unixc:`, which is broken in every release so
+far:
+
+    bfdd_options="  -A 127.0.0.1 --dplaneaddr ipv4c:127.0.0.1:50700"
+
+On a released FRR, also add more than about twenty peers through vtysh
+after the data plane has connected rather than from `frr.conf`.
+
+See [FRR compatibility](FRR-compatibility) for the per-version results and
+what a released FRR does not give you.
