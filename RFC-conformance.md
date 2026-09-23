@@ -9,8 +9,8 @@ bffdp data-plane protocol, tested, with deviations justified. Today that is
 
 | RFC | Title | Status | Notes |
 |---|---|---|---|
-| 5880 | BFD base | **implemented**, two deviations | Async mode, full state machine, poll/final, demand mode (with the s6.6 verification poll the RFC leaves optional), echo. Passive role, AdminDown and diag codes present. Deviation 1: keyed SHA1 computes an HMAC as bfdd does, not the RFC's plain SHA1 with the embedded key (FRR issue 23274). Deviation 2: keyed MD5 (types 2, 3) not implemented; bfdd maps no keychain to them. |
-| 5881 | Single-hop IPv4/IPv6 | **implemented** | GTSM on both planes, the control ports, the source-port range, echo on 3785. |
+| 5880 | BFD base | **implemented**, two deviations, one note | Async mode, full state machine, poll/final, demand mode (with the s6.6 verification poll the RFC leaves optional), echo. Passive role, AdminDown and diag codes present. Deviation 1: keyed SHA1 computes an HMAC as bfdd does, not the RFC's plain SHA1 with the embedded key (FRR issue 23274). Deviation 2: keyed MD5 (types 2, 3) not implemented; bfdd maps no keychain to them. Note: fast-path replies go at the peer's pace, see below. |
+| 5881 | Single-hop IPv4/IPv6 | **implemented**, two deviations | GTSM on both planes, the control ports bound to the session type, the source-port range, echo on 3785. Deviation 3: echo is sourced from the session's own address. Deviation 4: on the fast path a packet must come from the session's address pair. See below. |
 | 5882 | Generic application of BFD | n/a | Guidance for BFD clients; that is bfdd's side. |
 | 5883 | Multihop | **implemented** | Port 4784, per-session minimum TTL, TTL restored on the reflected reply. |
 | 5884 | BFD for MPLS LSPs | not implemented | Different encapsulation (MPLS echo bootstrap); not in bfdd's data plane. |
@@ -40,3 +40,35 @@ Types 2 (keyed MD5) and 3 (meticulous keyed MD5) exist in the RFC and in
 bfdd's enum, but bfdd maps no keychain algorithm to them, so nothing can
 drive them over the data plane. They are not implemented here. Simple
 password (type 1) and keyed / meticulous keyed SHA1 (types 4, 5) are.
+
+## Note: fast-path replies go at the peer's pace
+
+The XDP program answers each control packet as it arrives, so it transmits
+at the peer's pace rather than on a timer of its own. RFC 5880 s6.8.7 bounds
+our rate by max(our Desired Min TX, the peer's Required Min RX), so the
+engine arms the fast path only while the peer's pace, max(its Desired Min
+TX, our Required Min RX), is no faster than that bound. Otherwise userspace
+transmits on its own jittered timer. The replies carry the peer's jitter
+rather than ours.
+
+## Deviation 3: echo is sourced from the session's own address
+
+RFC 5881 s4 says the source of an echo packet MUST NOT be on the subnet of
+the interface it leaves by, so the neighbour's forwarding does not answer
+with a redirect. The engine sends a self-addressed echo from the session's
+local address, as bfdd does. Echo is sent only while the peer advertises a
+nonzero Required Min Echo RX (RFC 5880 s6.8.9), and never on multihop
+sessions.
+
+## Deviation 4: the fast path demultiplexes on the address pair too
+
+RFC 5881 s3 lets a session keep its packets once Your Discriminator is known
+even if their source address changes. The program looks a session up by
+address pair before it checks the discriminator, so such a packet is dropped
+as `unknown-session` on an interface with the program attached. Userspace,
+serving interfaces without it, follows the RFC.
+
+The engine's fallback transmit socket, used only if a session's source port
+cannot be bound, takes an ephemeral port that may fall outside RFC 5881's
+49152-65535; the engine logs when that happens.
+

@@ -44,7 +44,7 @@ offloaded.
 
 ```
 # /etc/xdp-bfd/engine.conf
-XDP_BFD_ARGS="--dplane 50700 --dp-peer frr --kernel-tx eth0 --stats-dump /tmp/bfd_tx_stats.json"
+XDP_BFD_ARGS="--dplane 50700 --kernel-tx eth0"
 ```
 
 ```
