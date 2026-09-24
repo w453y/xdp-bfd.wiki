@@ -44,7 +44,10 @@ sudo systemctl restart frr
 ```
 
 If you restart the engine on a live box, expect this, and prefer
-`--dp-hold` so the sessions are adopted rather than rebuilt.
+`--dp-hold` so the sessions are adopted rather than rebuilt. With `--pin`
+as well, restart by starting the new engine alongside the old one (see
+[Deployment](Deployment)): the sessions are adopted with their state and
+the peers see nothing.
 
 ## An authenticated session never comes up
 

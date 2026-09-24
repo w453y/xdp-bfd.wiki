@@ -103,6 +103,20 @@ discriminators, and tears them down at the deadline if bfdd never comes
 back. Default 0, which drops and recreates. Set it to a few seconds if
 you restart FRR on a live box and do not want the peers to notice.
 
+**`--pin <dir>`** keeps the program and its session state across an
+engine restart. Give it a directory on bpffs, such as
+`/sys/fs/bpf/xdp-bfd`, and `--dp-hold` as well. To restart or upgrade,
+start the new engine with the same arguments while the old one runs: it
+loads and verifies the object, has the old one hand over, and adopts its
+sessions until bfdd re-adds them. On a 1024-session testbed the old
+engine was gone in about 10 ms and no peer recorded a down event. A build
+whose maps differ discards the pinned state and starts fresh. SIGUSR2
+makes the engine leave the same way and exit 75, for a supervisor that
+restarts on that status, though sessions with sub-second detection that
+depend on this host's own packets may then flap. The packaged unit runs
+unprivileged without access to bpffs, so for now this is for an engine
+started directly.
+
 **`--deadman-us <usec>`** bounds how long the fast path keeps answering
 for an engine that has stopped making progress. If userspace wedges, the
 kernel would otherwise go on replying forever and the peer would never
