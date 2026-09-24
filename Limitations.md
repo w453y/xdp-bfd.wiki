@@ -49,12 +49,19 @@ session's own detection budget; `0` restores bfdd's behaviour exactly.
 This is a deliberate deviation from RFC 5880 s6.6 in the safe direction,
 and it is the only place this engine sends something bfdd would not.
 
-## 1024 sessions
+## 1024 sessions by default, up to 8192
 
-`BFD_MAX_SESSIONS` is 1024. bfdd will register more and the surplus stays
-in software or stays down; the engine logs `session table full`. Raising
-it is a recompile, not a configuration change, and the maps are sized
-from it.
+The table holds 1024 sessions unless `--max-sessions` says otherwise
+(64-8192); the program's maps and the source-port block are sized from it
+at start. bfdd will register more than fit, and the surplus stays in
+software or stays down; the engine logs `session table full`.
+
+Measured against a software bfdd peer, 300 ms timers: 2048 sessions at 4%
+of a core and 4096 at 6%, with no flaps; at 8192 the engine used 12% but
+the peer, running every session in software on one core, fell behind and
+38 sessions flapped. At that scale also check the neighbour table: it is
+shared by every network namespace, and past `gc_thresh3` the host loses
+ARP for everything, its own management address included.
 
 A released bfdd, through 10.7.1, registers every session in one burst when
 it connects and loses whatever does not fit its 8 KB output buffer: about
