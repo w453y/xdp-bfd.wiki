@@ -10,7 +10,7 @@ bffdp data-plane protocol, tested, with deviations justified. Today that is
 | RFC | Title | Status | Notes |
 |---|---|---|---|
 | 5880 | BFD base | **implemented**, two deviations, one note | Async mode, full state machine, poll/final, demand mode (with the s6.6 verification poll the RFC leaves optional), echo. Passive role, AdminDown and diag codes present. Deviation 1: keyed SHA1 computes an HMAC as bfdd does, not the RFC's plain SHA1 with the embedded key (FRR issue 23274). Deviation 2: keyed MD5 (types 2, 3) not implemented; bfdd maps no keychain to them. Note: fast-path replies go at the peer's pace, see below. |
-| 5881 | Single-hop IPv4/IPv6 | **implemented**, two deviations | GTSM on both planes, the control ports bound to the session type, the source-port range, echo on 3785. Deviation 3: echo is sourced from the session's own address. Deviation 4: on the fast path a packet must come from the session's address pair. See below. |
+| 5881 | Single-hop IPv4/IPv6 | **implemented**, one deviation | GTSM on both planes, the control ports bound to the session type, one source port per session in 49152-65535 on both planes, demultiplexing on Your Discriminator once it is known, echo on 3785. Deviation 3: echo is sourced from the session's own address. See below. |
 | 5882 | Generic application of BFD | n/a | Guidance for BFD clients; that is bfdd's side. |
 | 5883 | Multihop | **implemented** | Port 4784, per-session minimum TTL, TTL restored on the reflected reply. |
 | 5884 | BFD for MPLS LSPs | not implemented | Different encapsulation (MPLS echo bootstrap); not in bfdd's data plane. |
@@ -59,16 +59,3 @@ with a redirect. The engine sends a self-addressed echo from the session's
 local address, as bfdd does. Echo is sent only while the peer advertises a
 nonzero Required Min Echo RX (RFC 5880 s6.8.9), and never on multihop
 sessions.
-
-## Deviation 4: the fast path demultiplexes on the address pair too
-
-RFC 5881 s3 lets a session keep its packets once Your Discriminator is known
-even if their source address changes. The program looks a session up by
-address pair before it checks the discriminator, so such a packet is dropped
-as `unknown-session` on an interface with the program attached. Userspace,
-serving interfaces without it, follows the RFC.
-
-The engine's fallback transmit socket, used only if a session's source port
-cannot be bound, takes an ephemeral port that may fall outside RFC 5881's
-49152-65535; the engine logs when that happens.
-

@@ -44,7 +44,7 @@ driver saw, not what reached userspace.
 | `well-formed` | parsed as a BFD control packet |
 | `malformed` | header did not parse, or the envelope lied about its length; dropped |
 | `rejected` | GTSM, demux or fragment; dropped |
-| `unknown-session` | well-formed, for an address pair nothing is configured for; dropped |
+| `unknown-session` | well-formed, for an address pair nothing is configured for, and not naming one of our discriminators; dropped |
 | `v6-exthdr` | UDP to a BFD port behind an IPv6 extension header; dropped |
 | `auth-mismatch` | the A bit and the session disagree in either direction |
 | `auth-bad` | key, digest or sequence failed |
