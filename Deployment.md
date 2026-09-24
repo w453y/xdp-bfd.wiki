@@ -113,9 +113,13 @@ engine was gone in about 10 ms and no peer recorded a down event. A build
 whose maps differ discards the pinned state and starts fresh. SIGUSR2
 makes the engine leave the same way and exit 75, for a supervisor that
 restarts on that status, though sessions with sub-second detection that
-depend on this host's own packets may then flap. The packaged unit runs
-unprivileged without access to bpffs, so for now this is for an engine
-started directly.
+depend on this host's own packets may then flap.
+
+Under the packaged unit, put `--dp-hold 30 --pin /run/xdp-bfd-pin` in
+`/etc/xdp-bfd/engine.conf`; `xdp-bfd-pin.service` mounts that bpffs for
+the unit's user. Then `systemctl reload xdp-bfd` is the restart above:
+the new engine takes over and the peers see nothing. `systemctl restart`
+still stops first, sending AdminDown.
 
 **`--deadman-us <usec>`** bounds how long the fast path keeps answering
 for an engine that has stopped making progress. If userspace wedges, the
