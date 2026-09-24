@@ -118,6 +118,38 @@ dead-man gate never tripping. On the virtualised testbed the ceiling is the
 guest's RX path (~1M pps), not the engine; the per-frame ns figures are
 what carry to a bare-metal host with more RX queues.
 
+**At 1024 sessions.** The same arms, from the chaos VM against the mesh grown
+to 1024 sessions (60 at 50ms, 964 at 300ms), with the witness counting on
+the far side. Every arm ran 10s at the injector's full rate:
+
+| flood | ns/frame | result |
+|---|---|---|
+| unrelated UDP, spread ports, ~530k pps | 86 | 1024 held on both sides |
+| valid at TTL 64 (GTSM), ~670k pps | 88 | 1024 held |
+| malformed to 3784, ~740k pps | 49 | 1024 held |
+| valid, unknown pair, ~760k pps | 86 | 1024 held |
+| real pair, wrong `your_disc`, ~600k pps | 134 | 1024 held |
+| bad-auth at an authenticated session, ~710k pps | 134 | 1024 held |
+| self-addressed echo from a known peer, ~620k pps | 103 | the spoofed peer's session flapped, 1023 held |
+| unknown pair naming a real discriminator, ~580k pps | 137 | the named session flapped, 1023 held |
+
+The last two arms found two ways to hurt sessions a forger does not name,
+both fixed by a budget in the program:
+
+- A packet from an unknown pair that names one of our discriminators goes
+  to userspace, which demultiplexes on Your Discriminator (RFC 5880 s6.3).
+  Unbudgeted, 428k of them a second ran the engine at 98% and 221 sessions
+  flapped. Each CPU now passes at most 256 per 100ms (`moved-ratelimited`).
+- The echo reflector returned a spoofed peer's frames one for one, the
+  transmit ring overflowed, and the fast path's own replies were dropped
+  with them: 20 to 40 sessions flapped on both sides. RFC 5880 s6.8.9 bars a
+  peer from sending echo faster than our Required Min Echo RX, so each peer
+  now gets four times that plus 16 per 100ms (`echo-ratelimited`).
+
+In both the named session still flaps: its real packets share the budget
+the forger spent. That is the same trade as the auth bucket, one session
+rather than the host.
+
 ## The forced-HMAC bound and its trade
 
 An authenticated session checks the replay window before the digest, so a

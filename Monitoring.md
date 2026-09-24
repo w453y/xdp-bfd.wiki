@@ -58,6 +58,8 @@ driver saw, not what reached userspace.
 | `echo-ttl` | an echo that did not arrive at the hop limit it must |
 | `unsupported-flags` | a flag the session cannot honour, such as the multipoint bit |
 | `sweep-init-fail` | the kernel sweeper never armed, which means detection is not running in the program |
+| `moved-ratelimited` | naming one of our discriminators from a pair we do not know, over this CPU's budget of 256 per 100ms; dropped |
+| `echo-ratelimited` | echo from a known peer past its budget, four times our Required Min Echo RX plus 16 per 100ms; dropped |
 
 A healthy engine under normal traffic moves `seen`, `well-formed` and,
 if echo is on, `reflected` and `echo-returns`. Everything else should be
