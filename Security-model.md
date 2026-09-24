@@ -132,6 +132,7 @@ the far side. Every arm ran 10s at the injector's full rate:
 | bad-auth at an authenticated session, ~710k pps | 134 | 1024 held |
 | self-addressed echo from a known peer, ~620k pps | 103 | the spoofed peer's session flapped, 1023 held |
 | unknown pair naming a real discriminator, ~580k pps | 137 | the named session flapped, 1023 held |
+| real pair and discriminator, the peer's timers random in every frame, ~610k pps | 242 | the named session flapped on the peer, 1023 held |
 
 The last two arms found two ways to hurt sessions a forger does not name,
 both fixed by a budget in the program:
@@ -146,7 +147,16 @@ both fixed by a budget in the program:
   peer from sending echo faster than our Required Min Echo RX, so each peer
   now gets four times that plus 16 per 100ms (`echo-ratelimited`).
 
-In both the named session still flaps: its real packets share the budget
+A third came from the last arm. The program answered every packet of a
+session, so a forger with its pair and discriminator got one reply per
+frame; 500k replies a second overflowed the transmit ring and up to 56
+sessions flapped on both sides. With the fast path switched off by the
+churning timers, the same frames went to the socket instead. RFC 5880
+s6.8.7 bars the peer from sending faster than our Required Min RX, so the
+program now takes a session's packets at most twice that fast, answered or
+passed up (`too-fast`), with Poll and Final under a budget of their own.
+
+In all three the named session still flaps: its real packets share the budget
 the forger spent. That is the same trade as the auth bucket, one session
 rather than the host.
 

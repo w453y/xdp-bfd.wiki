@@ -60,6 +60,8 @@ driver saw, not what reached userspace.
 | `sweep-init-fail` | the kernel sweeper never armed, which means detection is not running in the program |
 | `moved-ratelimited` | naming one of our discriminators from a pair we do not know, over this CPU's budget of 256 per 100ms; dropped |
 | `echo-ratelimited` | echo from a known peer past its budget, four times our Required Min Echo RX plus 16 per 100ms; dropped |
+| `too-fast` | a session's packet sooner than half our Required Min RX after the last, or a Poll or Final past 32 per 100ms; counted for liveness, then dropped |
+| `changes-lost` | the program's change ring was full; the engine then reads every session's state each pass until it catches up |
 
 A healthy engine under normal traffic moves `seen`, `well-formed` and,
 if echo is on, `reflected` and `echo-returns`. Everything else should be

@@ -60,9 +60,10 @@ A released bfdd, through 10.7.1, registers every session in one burst when
 it connects and loses whatever does not fit its 8 KB output buffer: about
 58 sessions reach the engine and the rest stay down, on every reconnect.
 [#22645](https://github.com/FRRouting/frr/pull/22645) fixes that on master.
-With master, 1024 single-hop sessions at 300 ms came up in 2 s, the engine
-used 17% of one core, and a cut session was detected within the 900 ms
-budget.
+With master, 1024 single-hop sessions at 300 ms came up in 2 s. On the
+testbed VMs, with 60 sessions at 50 ms besides, the engine uses about 2% of
+one core, the program about 1.3 µs per packet, and a cut session is
+detected within its budget plus the 5 ms sweep.
 
 ## Two of these must not face each other
 

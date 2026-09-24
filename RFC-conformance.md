@@ -9,7 +9,7 @@ bffdp data-plane protocol, tested, with deviations justified. Today that is
 
 | RFC | Title | Status | Notes |
 |---|---|---|---|
-| 5880 | BFD base | **implemented**, two deviations, one note | Async mode, full state machine, poll/final, demand mode (with the s6.6 verification poll the RFC leaves optional), echo. Passive role, AdminDown and diag codes present. Deviation 1: keyed SHA1 computes an HMAC as bfdd does, not the RFC's plain SHA1 with the embedded key (FRR issue 23274). Deviation 2: keyed MD5 (types 2, 3) not implemented; bfdd maps no keychain to them. Note: fast-path replies go at the peer's pace, see below. |
+| 5880 | BFD base | **implemented**, three deviations, two notes | Async mode, full state machine, poll/final, demand mode (with the s6.6 verification poll the RFC leaves optional), echo. Passive role, AdminDown and diag codes present. Deviation 1: keyed SHA1 computes an HMAC as bfdd does, not the RFC's plain SHA1 with the embedded key (FRR issue 23274). Deviation 2: keyed MD5 (types 2, 3) not implemented; bfdd maps no keychain to them. Deviation 4: a Final answers every Poll within a budget. Notes: fast-path replies go at the peer's pace; packets faster than the peer may send are dropped. See below. |
 | 5881 | Single-hop IPv4/IPv6 | **implemented**, one deviation | GTSM on both planes, the control ports bound to the session type, one source port per session in 49152-65535 on both planes, demultiplexing on Your Discriminator once it is known, echo on 3785. Deviation 3: echo is sourced from the session's own address. See below. |
 | 5882 | Generic application of BFD | n/a | Guidance for BFD clients; that is bfdd's side. |
 | 5883 | Multihop | **implemented** | Port 4784, per-session minimum TTL, TTL restored on the reflected reply. |
@@ -59,3 +59,23 @@ with a redirect. The engine sends a self-addressed echo from the session's
 local address, as bfdd does. Echo is sent only while the peer advertises a
 nonzero Required Min Echo RX (RFC 5880 s6.8.9), and never on multihop
 sessions.
+
+## Deviation 4: Finals within a budget
+
+RFC 5880 s6.8.7 says a Final answers a Poll "without respect to the
+transmission timer or any other transmission limitations". The program
+answers every Poll, however closely they follow each other, up to 32 per
+session per 100ms; past that it drops them. A real Poll sequence is a
+handful of packets at the peer's interval, so this only ever meets a
+forger, who could otherwise have us transmit one Final per frame of a
+flood.
+
+## Note: packets faster than the peer may send
+
+RFC 5880 s6.8.7 bars the peer from sending faster than our Required Min RX.
+The program takes a session's packets at most twice that fast: a packet
+closer than half the interval to the last one taken still counts for
+liveness, but is neither answered nor passed up, and counts as `too-fast`.
+The peer's jitter can shorten an interval by a quarter at most, so a real
+peer never meets this. Poll and Final packets are exempt, within the
+budget above.
