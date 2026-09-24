@@ -145,6 +145,10 @@ self-addressed: it only comes back if the far end forwards for that
 family. With forwarding off, nothing returns and echo looks broken when
 it is configured correctly.
 
+An FRR peer's IPv6 echo is the other way round: bfdd sends it to our
+address and expects it back, so the engine returns it for any session it
+holds, whatever the forwarding settings.
+
 **A keychain key needs its algorithm set explicitly.** bfdd only selects
 a key whose algorithm is `cleartext` or `hmac-sha-1`, and a key defaults
 to neither. Configure `key-string` alone and the session runs

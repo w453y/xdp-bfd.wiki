@@ -52,7 +52,7 @@ driver saw, not what reached userspace.
 | `reflected` | echo bounced back to its originator |
 | `echo-returns` | our own echo came back |
 | `declined` | echo from something that is not a peer of an echo-active session |
-| `not-self` | echo that was not self-addressed |
+| `not-self` | echo neither self-addressed nor sent to us for one of our sessions |
 | `deadman-hold` | a reply withheld because the engine had stopped making progress |
 | `ip-options` | UDP carrying IPv4 header options to a BFD port; dropped |
 | `echo-ttl` | an echo that did not arrive at the hop limit it must |
