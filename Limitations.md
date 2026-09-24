@@ -49,12 +49,20 @@ session's own detection budget; `0` restores bfdd's behaviour exactly.
 This is a deliberate deviation from RFC 5880 s6.6 in the safe direction,
 and it is the only place this engine sends something bfdd would not.
 
-## 64 sessions
+## 1024 sessions
 
-`BFD_MAX_SESSIONS` is 64. bfdd will register more and the surplus stays
+`BFD_MAX_SESSIONS` is 1024. bfdd will register more and the surplus stays
 in software or stays down; the engine logs `session table full`. Raising
 it is a recompile, not a configuration change, and the maps are sized
 from it.
+
+A released bfdd, through 10.7.1, registers every session in one burst when
+it connects and loses whatever does not fit its 8 KB output buffer: about
+58 sessions reach the engine and the rest stay down, on every reconnect.
+[#22645](https://github.com/FRRouting/frr/pull/22645) fixes that on master.
+With master, 1024 single-hop sessions at 300 ms came up in 2 s, the engine
+used 17% of one core, and a cut session was detected within the 900 ms
+budget.
 
 ## Two of these must not face each other
 

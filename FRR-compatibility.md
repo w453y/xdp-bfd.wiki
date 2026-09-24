@@ -82,7 +82,7 @@ ten are merged to FRR master. **None is in any release yet**, including
 | PR | Merged | What it fixes |
 | --- | --- | --- |
 | [#22621](https://github.com/FRRouting/frr/pull/22621) | 2026-07-09 | `unixc:` connect fails with EINVAL |
-| [#22645](https://github.com/FRRouting/frr/pull/22645) | 2026-07-15 | sessions silently lost when registration overflows the output buffer |
+| [#22645](https://github.com/FRRouting/frr/pull/22645) | 2026-07-15 | sessions silently lost when registration overflows the output buffer: a release offloads about 58 |
 | [#22692](https://github.com/FRRouting/frr/pull/22692) | 2026-08-14 | output buffer not drained on shutdown |
 | [#22694](https://github.com/FRRouting/frr/pull/22694) | 2026-08-17 | input buffer space not reclaimed |
 | [#22805](https://github.com/FRRouting/frr/pull/22805) | 2026-07-25 | echo interval not negotiated for data plane sessions |

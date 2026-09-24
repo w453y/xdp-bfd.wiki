@@ -23,10 +23,14 @@ If the peer has no matching entry, nothing below will help.
 dplane: session table full
 ```
 
-The engine holds **64 sessions**. bfdd will happily register more, and
+The engine holds **1024 sessions**. bfdd will happily register more, and
 the ones that do not fit stay in software or stay down. Count what bfdd
 has against `sessions_configured` in the snapshot; if bfdd has more than
-64, that is the whole story.
+1024, that is the whole story.
+
+If the engine has about 58 and the rest are Down with no `session table
+full`, the bfdd is a release that lost its registration burst; see
+[Limitations](Limitations).
 
 ## Sessions came back after an engine restart, but a few stayed Down
 
