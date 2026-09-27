@@ -75,8 +75,8 @@ all; `dmesg` shows the `apparmor="DENIED" operation="connect"` line.
 
 ## Fixes this engine depends on, and where they are
 
-These ten `bfdd` changes came out of building and running this engine. All
-ten are merged to FRR master. **None is in any release yet**, including
+These `bfdd` changes came out of building and running this engine. All
+are merged to FRR master. **None is in any release yet**, including
 10.7.1.
 
 | PR | Merged | What it fixes |
@@ -91,19 +91,23 @@ ten are merged to FRR master. **None is in any release yet**, including
 | [#23281](https://github.com/FRRouting/frr/pull/23281) | 2026-09-15 | keyed SHA1 sequence number validation |
 | [#23282](https://github.com/FRRouting/frr/pull/23282) | 2026-09-15 | session runs unauthenticated when its keychain has no usable key |
 | [#23284](https://github.com/FRRouting/frr/pull/23284) | 2026-09-14 | State field ignored when Your Discriminator is zero |
+| [#23331](https://github.com/FRRouting/frr/pull/23331) | 2026-09-25 | authentication keys, with their lifetimes, carried to the data plane |
 
 FRR branches a release well before it is tagged, so a master merge does not
 reach the next tag. `frr-10.7.0` was tagged on 2026-07-15, six days after
 #22621 merged, and still does not contain it. Expect these in 10.8.
 
 What that means in practice: a released FRR gives you working BFD, and the
-list above is what you do not get. Echo interval negotiation, demand mode
-and the authentication fixes need master. Run master if you need those;
+list above is what you do not get. Echo interval negotiation, demand mode,
+the authentication fixes and offloading an authenticated session at all
+need master. Run master if you need those;
 otherwise 10.1.2 or newer is fine.
 
 ## What has not been measured
 
 The suite covers the data plane channel, session establishment, the crash
 hold, renegotiation and multihop. It does not drive echo, demand mode or
-authentication against a real `bfdd`, so the last four rows above are
-recorded from upstream history rather than from an end-to-end run here.
+authentication against a real `bfdd`, so those rows are recorded from
+upstream history rather than from an end-to-end run here. Authenticated
+offload with master has been run on the 1024-session testbed instead: 68
+keyed SHA1 sessions, meticulous among them, up through the engine.

@@ -56,10 +56,9 @@ Three separate causes, in the order worth checking:
 1. **The key has no algorithm.** See the end of
    [Deployment](Deployment). `show bfd peer` reports authentication as
    configured either way, so it is not a useful check.
-2. **Stock bfdd cannot carry keys to a data plane.** The protocol has
-   nowhere to put them. This engine refuses to run such a session rather
-   than send it in the clear, so it never comes up. Keep authenticated
-   sessions off the data plane until the key extension lands upstream.
+2. **A released bfdd cannot carry keys to a data plane.** Only FRR
+   master can, since #23331. With a release this engine refuses to run
+   such a session rather than send it in the clear, so it never comes up.
    See [Limitations](Limitations).
 3. **The far end is not FRR.** Keyed SHA1 here follows bfdd, which
    computes an HMAC where RFC 5880 s6.7.4 specifies a plain SHA1 with the

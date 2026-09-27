@@ -3,22 +3,20 @@
 What this will not do, and why. Most of these are consequences of sitting
 underneath bfdd rather than replacing it.
 
-## Authentication cannot be driven by stock FRR
+## Authentication needs FRR master
 
-The data-plane protocol has nowhere to put a key. `bfddp_session_msg`
-carries everything else about a session and leaves authentication as a
-`TODO` upstream, and bfdd offloads an authenticated session anyway: it
-hands it over, the data plane has no key, and the session runs in the
-clear while `show bfd peer` reports authentication as enabled.
+bfdd sends a session's keys to the data plane only since
+[FRR #23331](https://github.com/FRRouting/frr/pull/23331), merged on
+2026-09-25 and not in any release yet. With master, an authenticated
+session is offloaded with every key in its chain and their send and accept
+lifetimes, so a rollover happens in the data plane without bfdd.
 
-This engine refuses that. A session it cannot protect never comes up,
-which is loud and safe rather than quiet and wrong. Authentication itself
-works and is exercised end to end in the test suite; it is the transport
-for the keys that is missing.
+A released bfdd has nowhere to put a key and offloads an authenticated
+session anyway. This engine gets no keys for it and will not run it in the
+clear, so the session never comes up: loud and safe rather than quiet and
+wrong.
 
-**Keep authenticated sessions off the data plane until the key extension
-lands upstream.** The work to add it is
-[FRR #23331](https://github.com/FRRouting/frr/pull/23331).
+**With a released FRR, keep authenticated sessions off the data plane.**
 
 ## Keyed SHA1 follows bfdd, not the RFC
 
