@@ -179,7 +179,7 @@ produces at most a handful of failures, well under the ceiling.
 ## The dead-man gate under a flood
 
 If a flood saturates every CPU's softirq, userspace starves, the engine's
-heartbeat goes stale, and after one second the gate stops the fast path
+heartbeat goes stale, and after three seconds the gate stops the fast path
 from answering, so peers take their sessions Down on their own timers.
 Without the gate the fast path would keep answering from softirq while the
 engine was frozen, holding sessions Up on a lie. A starved engine cannot
@@ -189,7 +189,7 @@ gate is the trade between a late-but-true Down and a timely lie, resolved
 for the truth.
 
 To keep the engine schedulable under softirq load the systemd unit runs it
-`SCHED_FIFO`; pinning it away from the RX queues' CPUs with `CPUAffinity`
+`SCHED_FIFO` 60, above threaded interrupt handlers; pinning it away from the RX queues' CPUs with `CPUAffinity`
 is a documented option for operators who have the cores.
 
 ## Memory

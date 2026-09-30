@@ -70,6 +70,20 @@ testbed VMs, with 60 sessions at 50 ms besides, the engine uses about 2% of
 one core, the program about 1.3 µs per packet, and a cut session is
 detected within its budget plus the 5 ms sweep.
 
+## Some sessions need the engine to be scheduled
+
+The fast path answers each packet the peer sends, from softirq, so a
+session whose packets are all answers keeps going while userspace is
+starved. Some sessions send more than they receive: asymmetric timers,
+where we must send faster than the peer does, and demand mode at one end
+only, where the peer goes quiet. Their extra packets come from the
+engine's loop, and so do polls, detection and the notification to bfdd.
+
+Under a real-time load on every core those need the engine above the load,
+which the packaged unit does (`SCHED_FIFO` 60, see
+[Deployment](Deployment)). Run at normal priority, on bare metal with 1024
+sessions, they were the only sessions that flapped.
+
 ## Two of these must not face each other
 
 Transmission from the fast path is clocked by reception: the program

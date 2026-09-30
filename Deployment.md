@@ -65,7 +65,7 @@ write and [Monitoring](Monitoring) has nothing to read.
 The engine says what it attached to, and in which mode:
 
 ```
-kernel-tx: dead-man gate at 1000000us
+kernel-tx: dead-man gate at 3000000us
 kernel-tx: XDP attached to eth0 (native mode, link)
 dplane: listening on 127.0.0.1:50700 (bfdd: ipv4c:127.0.0.1:50700)
 dplane: bfdd connected
@@ -124,19 +124,37 @@ still stops first, sending AdminDown.
 **`--deadman-us <usec>`** bounds how long the fast path keeps answering
 for an engine that has stopped making progress. If userspace wedges, the
 kernel would otherwise go on replying forever and the peer would never
-learn anything is wrong. Default 1 s; 0 disables it.
+learn anything is wrong. Default 3 s; 0 disables it. Keep it above the
+kernel's real-time throttling period (`sched_rt_period_us`, 1 s by
+default): an engine starved by real-time load runs about once a period,
+and a shorter bound takes its sessions down while it is still alive.
 
 **`--demand-poll-us <usec>`** bounds how long a demand-mode session may
 go without verifying the path. Default 1 s; 0 restores stock bfdd
 behaviour, which is to never verify. Never faster than the session's own
 detection budget.
 
-**Scheduling.** The packaged unit runs the engine `SCHED_FIFO`.
-Detection and the heartbeat run in the userspace loop, so under a softirq
-flood that loop has to stay schedulable or the dead-man gate trips and
-the fast path stops answering. In testing here the gate never tripped
-even at the receive ceiling without it, so treat it as headroom for a
-busy box rather than a fix for anything observed.
+**Scheduling.** The packaged unit runs the engine `SCHED_FIFO` at 60,
+above threaded interrupt handlers (50). The fast path answers the peer from
+softirq whatever userspace is doing, but detection, the notification to
+bfdd, the dead-man heartbeat, and every packet the fast path cannot clock
+off the peer's run in the engine's loop. Those are sessions with
+asymmetric timers, demand at one end, and polls.
+
+Where the engine sits decides what a real-time load does to it. Below the
+load it never runs at all: RT throttling hands the spare slice of each
+period to normal tasks, not to lower real-time ones. At normal priority it
+runs about once a period. Above the load it is not starved. On bare metal,
+1024 sessions under a `SCHED_FIFO` 50 hog on every core:
+
+| engine | flaps |
+|---|---|
+| `SCHED_FIFO` 10 (the unit before) | every session, once |
+| normal priority | the asymmetric and one-sided demand sessions |
+| `SCHED_FIFO` 60 | none |
+
+Started outside the unit, run it the same way: `chrt -f 60 xdp-bfd ...`.
+It uses about 2% of a core at 1024 sessions.
 
 ## Two things that will bite you
 
