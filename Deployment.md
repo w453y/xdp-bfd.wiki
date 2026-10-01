@@ -134,27 +134,40 @@ go without verifying the path. Default 1 s; 0 restores stock bfdd
 behaviour, which is to never verify. Never faster than the session's own
 detection budget.
 
-**Scheduling.** The packaged unit runs the engine `SCHED_FIFO` at 60,
-above threaded interrupt handlers (50). The fast path answers the peer from
-softirq whatever userspace is doing, but detection, the notification to
-bfdd, the dead-man heartbeat, and every packet the fast path cannot clock
-off the peer's run in the engine's loop. Those are sessions with
-asymmetric timers, demand at one end, and polls.
+**Scheduling.** The fast path answers the peer from softirq whatever
+userspace is doing, but detection, the notification to bfdd, the dead-man
+heartbeat, and every packet the fast path cannot clock off the peer's run
+in the engine's loop. Those are sessions with asymmetric timers, demand at
+one end, and polls.
 
-Where the engine sits decides what a real-time load does to it. Below the
-load it never runs at all: RT throttling hands the spare slice of each
-period to normal tasks, not to lower real-time ones. At normal priority it
-runs about once a period. Above the load it is not starved. On bare metal,
-1024 sessions under a `SCHED_FIFO` 50 hog on every core:
+The packaged unit runs that loop on a `SCHED_DEADLINE` reservation, 1 ms of
+CPU in every 10 ms. Deadline tasks run ahead of every `SCHED_FIFO`
+priority, so no real-time load starves the loop however high it runs. The
+engine takes the reservation itself (`--sched-deadline 1000/10000`, which
+systemd cannot set) and drops `CAP_SYS_NICE` once it has it. Where the
+kernel refuses one, because the unit is pinned to some of the CPUs or
+admission control is full, the engine logs why and stays at the unit's
+`SCHED_FIFO` 60, above threaded interrupt handlers (50).
 
-| engine | flaps |
-|---|---|
-| `SCHED_FIFO` 10 (the unit before) | every session, once |
-| normal priority | the asymmetric and one-sided demand sessions |
-| `SCHED_FIFO` 60 | none |
+A fixed priority only moves the problem. Below the load the engine never
+runs at all: RT throttling hands the spare slice of each period to normal
+tasks, not to lower real-time ones. At normal priority it runs about once
+a period. On bare metal, 1024 sessions under a `SCHED_FIFO` hog on every
+core:
 
-Started outside the unit, run it the same way: `chrt -f 60 xdp-bfd ...`.
-It uses about 2% of a core at 1024 sessions.
+| engine | hog | flaps |
+|---|---|---|
+| `SCHED_FIFO` 10 (the unit until #26) | 50 | every session, once |
+| normal priority | 50 | the asymmetric and one-sided demand sessions |
+| `SCHED_FIFO` 60 (the unit until #28) | 50 | none |
+| `SCHED_FIFO` 60 | 99 | 959 down events |
+| `SCHED_DEADLINE` 1 ms in 10 ms | 99 | none |
+
+It uses about 2% of a core at 1024 sessions: 0.2 ms in 10 ms still held,
+0.05 ms did not. `XDP_BFD_SCHED=` in `/etc/xdp-bfd/engine.conf` leaves the
+unit's `SCHED_FIFO` 60; a `--sched-deadline` in `XDP_BFD_ARGS` replaces the
+reservation. Started outside the unit, give it the option as root or with
+`CAP_SYS_NICE`.
 
 **Reply latency.** The fast path answers in about 1.5 us; what the peer
 sees is set by the host's receive path. On the bare-metal testbed (Intel
