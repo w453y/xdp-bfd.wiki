@@ -169,6 +169,32 @@ unit's `SCHED_FIFO` 60; a `--sched-deadline` in `XDP_BFD_ARGS` replaces the
 reservation. Started outside the unit, give it the option as root or with
 `CAP_SYS_NICE`.
 
+**Under a flood.** The program answers BFD in the driver, but everything
+else the interface receives still goes up the stack, by default on the same
+CPU and in the same softirq as the ring BFD arrives on. A line-rate flood of
+other traffic plus load on the CPUs can back that ring up, and with it BFD.
+Measured on bare metal (Intel I210, 1022 sessions) over an hour of a
+1.2M frames/s flood rotating through five kinds of traffic while
+`stress-ng` took turns at the CPUs, real-time priority and memory: 165,028
+down events as installed, 4,148 with all three of these.
+
+- `--spread-pass` hands that other traffic to the stack on every CPU through
+  a cpumap, by flow, so the RX CPU only runs the program. It changes the
+  receive path for the whole interface, so it is off by default.
+- On igb, turn flow control off (`ethtool -A <port> autoneg off rx off
+  tx off`). That is what makes the driver drop per queue: with it on, one
+  queue that falls behind fills the NIC's shared buffer and every queue
+  drops, BFD included.
+- Hash UDP on ports as well (`ethtool -N <port> rx-flow-hash udp4 sdfn`, and
+  `udp6`). igb hashes UDP on addresses only, so a flood from one address
+  lands on one queue however its ports vary.
+
+What was left came from memory thrashed to the point of swapping, where one
+core cannot keep up with a single line-rate flow, and it fell on the 10 ms x3
+sessions. Do not leave hardware RX timestamping set to every packet on an igb
+port (`HWTSTAMP_FILTER_ALL`, as some capture tools set it): each packet then
+costs a register read, and one queue handles a sixth of the rate.
+
 **Reply latency.** The fast path answers in about 1.5 us; what the peer
 sees is set by the host's receive path. On the bare-metal testbed (Intel
 I210) the wire reply took 118 us at p50 and 250 us at p99, nearly all of
