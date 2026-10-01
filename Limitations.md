@@ -18,6 +18,14 @@ wrong.
 
 **With a released FRR, keep authenticated sessions off the data plane.**
 
+[FRR #23463](https://github.com/FRRouting/frr/pull/23463), approved and
+not yet merged, closes that gap from bfdd's side: a data plane declares what
+it can run when it connects, and bfdd offloads an authenticated session
+only to one that declared authentication, keeping it in software
+otherwise. The engine declares it since
+[#29](https://github.com/w453y/xdp-bfd/pull/29); a bfdd without #23463
+ignores the declaration.
+
 ## Keyed SHA1 follows bfdd, not the RFC
 
 RFC 5880 s6.7.4 places the key in the Auth Key/Hash field, takes a plain
