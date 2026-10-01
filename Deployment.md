@@ -156,6 +156,20 @@ runs about once a period. Above the load it is not starved. On bare metal,
 Started outside the unit, run it the same way: `chrt -f 60 xdp-bfd ...`.
 It uses about 2% of a core at 1024 sessions.
 
+**Reply latency.** The fast path answers in about 1.5 us; what the peer
+sees is set by the host's receive path. On the bare-metal testbed (Intel
+I210) the wire reply took 118 us at p50 and 250 us at p99, nearly all of
+it the NIC's PCIe link waking from ASPM L1. With L1 off it was 33 and
+122 us, and with `ethtool -C <port> rx-usecs 0` as well 31 and 52 us, for
+half a watt. Detection times are in milliseconds, so this changes nothing
+a peer acts on; turn it off only where microseconds count. `lspci -vvv`
+on the NIC shows `LnkCtl: ASPM L1 Enabled`. Where the firmware keeps
+ASPM to itself (dmesg: "FADT indicates ASPM is unsupported, using BIOS
+configuration"), the kernel's `pcie_aspm` options do nothing: disable it
+in the BIOS, or clear it with `setpci` at boot on the NIC and its root
+port. Holding the cores out of deep C-states trims only the far tail and
+cost 25 W there.
+
 ## Two things that will bite you
 
 **Echo needs the neighbour to forward.** An echo packet is
