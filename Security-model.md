@@ -220,16 +220,17 @@ is noticed. It cannot take the host or an unrelated queue's sessions down.
 But it is wider than one session, so it is a gap in asset 2 under a
 key-holder, and it is listed here rather than hidden.
 
-**The fix, planned.** The verify must be rate-gated *before* it runs, not
-after, by a per-session budget that does not read the packet's Poll/Final
-bits (those are not yet authenticated, so a no-key forger must not be able
-to steer into a separate allowance). A token bucket refilled at the
-session's own Required Min RX, with a small burst to absorb a solicited
-Final, caps a key-holder's verifies at its legitimate rate while leaving a
-real peer untouched; a one-cycle delay on a Final that collides with a
-regular packet is the only cost, and it is retransmitted. A no-key forger is
-already bounded by the failure budget. Tracked as its own change, with the
-verify count exposed as a counter so the bound is testable.
+**Closed by [#32](https://github.com/w453y/xdp-bfd/pull/32) (1829351).** The
+verify is now budgeted *before* it runs: per session, one verify per half
+the Required Min RX (twice the rate the peer may legally send), with a burst
+of two so a Final that closely follows a regular packet still gets through.
+The budget reads only arrival time, never the Poll or Final bits, which are
+not yet authenticated. A failed verify gives its token back, so bad digests
+stay the failure budget's and a forger without the key cannot spend the real
+peer's verifies. Packets over the budget are dropped before the digest and
+counted `verify-limited`. The same flood of good digests now averages
+**267 ns/frame**, against 2560 before, so a key-holder's reach is back to its
+own session.
 
 ## The dead-man gate under a flood
 
