@@ -176,6 +176,61 @@ on-link attack on a single session, and it bounds the CPU either way. The
 bucket is per-session: the other sessions are untouched. A key rollover
 produces at most a handful of failures, well under the ceiling.
 
+## A compromised neighbour that holds the key
+
+BFD's model concedes a neighbour that holds the key: it can take *its own*
+session Up or Down at will, and nothing below the key can stop that. The
+question this section answers is the one left over, whether such a neighbour
+can reach *past* its own session, to other peers' sessions, to the engine's
+memory, or to the engine's life. Reviewed against the code 2026-10-02.
+
+**Memory: it cannot grow it.** Nothing a received packet does allocates. The
+session table and every map are sized once at start. The only map write on
+the fast path is the per-session state insert, and it is reachable only for
+an address pair that is already configured; an unconfigured pair is dropped
+(`unknown-session`) before it. Sessions are created only by the control
+plane (bfdd over bffdp, or static config), never by a packet. So a neighbour,
+key or no key, cannot make the engine hold state for any pair it was not
+configured for.
+
+**The engine's life: the fast path is a verified program.** A key-holder's
+valid packets run the same BPF-verified code as any other; there is no
+separate path to reach, and the per-packet work is bounded.
+
+**What it can do: force an HMAC per packet on its RX CPU.** For an
+authenticated session the fast path checks a failure budget, then verifies
+the digest, then applies the arrival-rate gate (RFC 5880 s6.8.7) that caps
+replies and socket delivery. The failure budget counts only *bad* digests,
+to bound a forger without the key (eight HMACs per detect interval, then
+dropped before the digest). A neighbour that holds the key sends *good*
+digests: it never trips that budget, and because the arrival-rate gate sits
+*after* the verify, it pays a full HMAC-SHA1 per packet before the gate
+declines to answer it. Measured on the testbed (`BPF_PROG_TEST_RUN`,
+program-time only), a valid verify costs about **2560 ns/frame** against
+**74 ns** on the drop path. One core saturates near 390k verifies a second,
+inside a 1G line rate, so a key-holder flooding valid authenticated packets
+at line rate can hold one RX CPU on HMAC. With four RX queues for a thousand
+sessions, that degrades the sessions sharing that queue, not only the
+neighbour's own.
+
+The blast radius is still bounded: it is one RX CPU's worth of HMAC, the
+reply and socket floods are stopped by the gate as for any other flood, no
+other RX queue is touched, and it lasts only until a compromised neighbour
+is noticed. It cannot take the host or an unrelated queue's sessions down.
+But it is wider than one session, so it is a gap in asset 2 under a
+key-holder, and it is listed here rather than hidden.
+
+**The fix, planned.** The verify must be rate-gated *before* it runs, not
+after, by a per-session budget that does not read the packet's Poll/Final
+bits (those are not yet authenticated, so a no-key forger must not be able
+to steer into a separate allowance). A token bucket refilled at the
+session's own Required Min RX, with a small burst to absorb a solicited
+Final, caps a key-holder's verifies at its legitimate rate while leaving a
+real peer untouched; a one-cycle delay on a Final that collides with a
+regular packet is the only cost, and it is retransmitted. A no-key forger is
+already bounded by the failure budget. Tracked as its own change, with the
+verify count exposed as a counter so the bound is testable.
+
 ## The dead-man gate under a flood
 
 If a flood saturates every CPU's softirq, userspace starves, the engine's
