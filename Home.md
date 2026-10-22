@@ -1,46 +1,40 @@
 # xdp-bfd
 
-BFD that keeps its timers in the kernel.
+xdp-bfd is a Bidirectional Forwarding Detection (BFD) data plane for FRR. It runs session transmission and failure detection in the Linux kernel with XDP, so sub-second BFD sessions stay up when the host is under load.
 
-A userspace BFD daemon has to wake up, be scheduled, and write a packet
-before its peer's detection timer expires. Under load that stops being
-reliable, and sessions flap for reasons that have nothing to do with the
-link. xdp-bfd moves transmission and detection into the driver path and
-softirq, so a 50 ms interval survives a box that is busy.
+## How it works
 
-It is not a replacement for bfdd. FRR still owns the sessions, the
-configuration and the state you see in `show bfd peer`; this runs
-underneath as the data plane bfdd offloads to. It also runs standalone
-with a static session, which is mostly useful for testing.
+FRR's bfdd remains the control plane. It owns the configuration, the session state and the `show bfd` output, and hands each session to xdp-bfd over its data-plane socket. xdp-bfd answers the peer's packets from the network driver, runs the detection timers in the kernel, and reports state changes back to bfdd.
 
-**Start here:** [Installation](Installation), then
-[Deployment](Deployment).
+```
+  FRR bfdd  ── data-plane socket (TCP 50700) ──  xdp-bfd engine
+                                                     │
+                                                XDP program on the interface
+                                                     │
+                                                  BFD peers
+```
 
-### Running it
+## Features
 
-- [Installation](Installation) - packages, building, what it needs.
-- [Deployment](Deployment) - wiring it to FRR, in the right order, and
-  checking that the fast path is actually carrying the traffic.
-- [Monitoring](Monitoring) - the statistics snapshot and what each
-  counter means.
-- [Troubleshooting](Troubleshooting) - sessions that will not come up,
-  and the handful of ways this goes wrong in practice.
+- Asynchronous mode, Poll/Final and demand mode (RFC 5880)
+- Single-hop IPv4 and IPv6 (RFC 5881) and multihop (RFC 5883)
+- Echo function
+- Simple password, keyed SHA1 and meticulous keyed SHA1 authentication, with key chains and key rollover
+- Up to 8192 sessions per host
+- Restart and upgrade without session loss
+- Drop of malformed, spoofed and unsolicited BFD traffic in the driver
 
-### Knowing what you are running
+## Documentation
 
-- [Limitations](Limitations) - where this differs from stock bfdd, and
-  what it will refuse to do.
-- [RFC conformance](RFC-conformance) - what is implemented, per RFC.
-- [Supported kernels](Supported-kernels) - where the object is known to
-  load, measured rather than assumed.
-- [Security model](Security-model) - what the fast path does with a
-  hostile packet, and what a flood costs.
-
-### Working on it
-
-- [Testing](Testing) - the suites, what each needs, and what only a
-  testbed can reach.
-
-Benchmark captures, the per-distro load records and the instruments that
-produced them are on the
-[docs branch](https://github.com/w453y/xdp-bfd/tree/docs).
+| Page | Contents |
+|---|---|
+| [Requirements](Requirements) | Supported kernels, distributions and FRR releases |
+| [Installation](Installation) | Packages, installed files, building from source |
+| [Configuration](Configuration) | Connecting to FRR, restart, authentication, tuning |
+| [Verification](Verification) | Confirming that sessions are offloaded |
+| [Monitoring](Monitoring) | Statistics, session fields and counters |
+| [Command reference](Command-reference) | Options, signals, exit status, files |
+| [Troubleshooting](Troubleshooting) | Symptoms, causes and actions |
+| [Limitations](Limitations) | Restrictions and differences from FRR bfdd |
+| [Standards compliance](Standards-compliance) | RFC support and deviations |
+| [Security considerations](Security-considerations) | Packet filtering, rate limits, privileges |

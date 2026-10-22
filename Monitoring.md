@@ -1,71 +1,63 @@
 # Monitoring
 
-The engine writes a JSON snapshot of everything it knows when it receives
-`SIGUSR1`, to the path given by `--stats-dump`:
+## Statistics snapshot
+
+On `SIGUSR1`, the engine writes a JSON snapshot of its state to `/tmp/bfd_tx_stats.json`, or to the path given with `--stats-dump`.
 
 ```
-sudo pkill -USR1 -x xdp-bfd     # bfd_tx if you built from source
+sudo systemctl kill -s SIGUSR1 --kill-whom=main xdp-bfd
 python3 -m json.tool /tmp/bfd_tx_stats.json
 ```
 
-It is written on the signal, not continuously, so always check the file's
-age before trusting it.
+The snapshot is written only when the signal is received. Check the file's modification time before relying on it.
 
-## Whole-engine fields
+## Engine fields
 
-| field | meaning |
+| Field | Description |
 |---|---|
-| `kernel_tx` | false means no XDP attach; everything is running in software |
-| `sessions_configured` / `sessions_up` | what bfdd has handed over, and how much of it is Up |
-| `xdp_ifindex` | the interface the program is attached to |
-| `deadman_us` | the bound actually in force, not what was asked for |
-| `demand_poll_us` | how long a demanding session may go unverified |
-| `loop_gap_us` | histogram of how long the userspace loop went between passes; the right-hand buckets are what starve detection |
+| `kernel_tx` | `true` if the XDP program is attached; `false` if every session runs in software |
+| `sessions_configured` | Sessions received from bfdd |
+| `sessions_up` | Sessions in the Up state |
+| `xdp_ifindex` | Interface index the program is attached to |
+| `deadman_us` | Dead-man interval in effect, in microseconds |
+| `demand_poll_us` | Demand-mode verification interval in effect, in microseconds |
+| `loop_gap_us` | Histogram of the interval between engine loop passes; counts in the upper buckets indicate the engine is not being scheduled |
 
-## Per-session fields worth knowing
+## Session fields
 
-`last_ktx_us` is the one to look at first: it is when the **program** last
-transmitted for that session. Zero on an Up session means userspace is
-answering and the offload is not doing its job.
-
-`last_reason` carries why the last transition happened, and
-`last_overshoot_us` how far past the detection budget the engine was when
-it declared a timeout, which is the number that tells you the box was too
-busy rather than the link being bad.
+| Field | Description |
+|---|---|
+| `last_ktx_us` | Time the XDP program last transmitted for the session. `0` on an Up session means the session is answered from userspace, not offloaded |
+| `last_reason` | Reason for the last state change |
+| `last_overshoot_us` | How far past the detection time a timeout was declared. Large values indicate the host was overloaded rather than the path failed |
 
 ## Counters
 
-These are per-CPU totals from the XDP program, so they count what the
-driver saw, not what reached userspace.
+Counters are kept by the XDP program per CPU and reported as totals. They count packets as received by the driver.
 
-| counter | what it means |
+| Counter | Description |
 |---|---|
-| `seen` | every packet the program looked at |
-| `well-formed` | parsed as a BFD control packet |
-| `malformed` | header did not parse, or the envelope lied about its length; dropped |
-| `rejected` | GTSM, demux or fragment; dropped |
-| `unknown-session` | well-formed, for an address pair nothing is configured for, and not naming one of our discriminators; dropped |
-| `v6-exthdr` | UDP to a BFD port behind an IPv6 extension header; dropped |
-| `auth-mismatch` | the A bit and the session disagree in either direction |
-| `auth-bad` | key, digest or sequence failed |
-| `auth-ratelimited` | dropped before the digest, because too many failures landed this interval |
-| `reflected` | echo bounced back to its originator |
-| `echo-returns` | our own echo came back |
-| `declined` | echo from something that is not a peer of an echo-active session |
-| `not-self` | echo neither self-addressed nor sent to us for one of our sessions |
-| `deadman-hold` | a reply withheld because the engine had stopped making progress |
-| `ip-options` | UDP carrying IPv4 header options to a BFD port; dropped |
-| `echo-ttl` | an echo that did not arrive at the hop limit it must |
-| `unsupported-flags` | a flag the session cannot honour, such as the multipoint bit |
-| `sweep-init-fail` | the kernel sweeper never armed, which means detection is not running in the program |
-| `moved-ratelimited` | naming one of our discriminators from a pair we do not know, over this CPU's budget of 256 per 100ms; dropped |
-| `echo-ratelimited` | echo from a known peer past its budget, four times our Required Min Echo RX plus 16 per 100ms; dropped |
-| `too-fast` | a session's packet sooner than half our Required Min RX after the last, or a Poll or Final past 32 per 100ms; counted for liveness, then dropped |
-| `verify-limited` | a good-looking authenticated packet over the session's digest verify budget (one per half our Required Min RX, a burst of two); dropped before the HMAC. Only a peer that holds the key, or a broken one, should move it |
-| `changes-lost` | the program's change ring was full; the engine then reads every session's state each pass until it catches up |
+| `seen` | Packets inspected |
+| `well-formed` | Valid BFD control packets |
+| `malformed` | Invalid header or length; dropped |
+| `rejected` | Failed TTL (GTSM), discriminator or fragment checks; dropped |
+| `unknown-session` | Valid packets for no configured session; dropped |
+| `v6-exthdr` | IPv6 packets to a BFD port with an extension header; dropped |
+| `ip-options` | IPv4 packets to a BFD port with header options; dropped |
+| `auth-mismatch` | Authentication present when not configured, or absent when configured; dropped |
+| `auth-bad` | Authentication failed (key, digest or sequence number); dropped |
+| `auth-ratelimited` | Dropped without verification after repeated authentication failures |
+| `verify-limited` | Authenticated packets above the session's verification rate; dropped |
+| `too-fast` | Packets arriving faster than the peer is permitted to send; dropped |
+| `moved-ratelimited` | Packets from an unknown address naming a local discriminator, above the rate limit; dropped |
+| `reflected` | Peer echo packets returned |
+| `echo-returns` | Local echo packets received back |
+| `echo-ratelimited` | Peer echo packets above the rate limit; dropped |
+| `declined` | Echo packets from a host that is not an echo peer; passed to the stack, not returned |
+| `not-self` | Echo packets not self-addressed and not for a local session; passed to the stack |
+| `unsupported-flags` | Packets with an unsupported flag, such as Multipoint; dropped |
+| `deadman-hold` | Replies withheld because the engine stopped responding |
+| `sweep-init-fail` | Kernel detection timer failed to start. Detection is not running in the kernel |
+| `changes-lost` | State-change notifications lost; the engine recovers automatically |
 
-A healthy engine under normal traffic moves `seen`, `well-formed` and,
-if echo is on, `reflected` and `echo-returns`. Everything else should be
-flat. `malformed`, `rejected` and `unknown-session` climbing steadily is
-traffic aimed at the BFD ports that is not yours; see
-[Security model](Security-model) for what that costs.
+In normal operation only `seen`, `well-formed` and, with echo, `reflected` and `echo-returns` increase. A steady increase in `malformed`, `rejected` or `unknown-session` indicates BFD traffic not intended for this host; see [Security considerations](Security-considerations).

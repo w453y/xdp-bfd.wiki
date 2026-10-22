@@ -1,19 +1,22 @@
-**Running it**
+**Overview**
 
 - [Home](Home)
+- [Requirements](Requirements)
+
+**Deploying**
+
 - [Installation](Installation)
-- [Deployment](Deployment)
+- [Configuration](Configuration)
+- [Verification](Verification)
+
+**Operating**
+
 - [Monitoring](Monitoring)
 - [Troubleshooting](Troubleshooting)
 
 **Reference**
 
-- [FRR compatibility](FRR-compatibility)
+- [Command reference](Command-reference)
 - [Limitations](Limitations)
-- [RFC conformance](RFC-conformance)
-- [Supported kernels](Supported-kernels)
-- [Security model](Security-model)
-
-**Development**
-
-- [Testing](Testing)
+- [Standards compliance](Standards-compliance)
+- [Security considerations](Security-considerations)
