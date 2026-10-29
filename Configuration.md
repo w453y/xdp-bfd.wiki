@@ -32,7 +32,7 @@ bfdd connects to xdp-bfd on TCP port 50700 on the loopback address. The package 
    sudo systemctl restart frr
    ```
 
-   Start xdp-bfd first; the service is ordered before `frr.service`. Until bfdd connects, the engine runs none of its sessions. bfdd retries the connection, so starting the engine later also works.
+   Start xdp-bfd first; the service is ordered before `frr.service`. Until bfdd connects, the engine runs none of its sessions. bfdd retries the connection, so starting the engine later also works, but sessions on interfaces other than the `--kernel-tx` one can then run in userspace; see [Limitations](Limitations).
 
 4. Configure BFD peers in FRR as usual. No per-session configuration is needed in xdp-bfd.
 
