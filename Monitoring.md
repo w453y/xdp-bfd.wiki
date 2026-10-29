@@ -57,7 +57,7 @@ Counters are kept by the XDP program per CPU and reported as totals. They count 
 | `not-self` | Echo packets not self-addressed and not for a local session; passed to the stack |
 | `unsupported-flags` | Packets with an unsupported flag, such as Multipoint; dropped |
 | `deadman-hold` | Replies withheld because the engine stopped responding |
-| `tx-spaced` | Replies withheld because this end sent a packet less than half an interval earlier. From another xdp-bfd, such a packet is the answer to that one; from a software peer, a few percent of its packets arrive that close |
+| `tx-spaced` | Replies withheld because this end sent a packet less than half an interval earlier. Normal when the peer is also xdp-bfd; occasional with other peers |
 | `sweep-init-fail` | Kernel detection timer failed to start. Detection is not running in the kernel |
 | `changes-lost` | State-change notifications lost; the engine recovers automatically |
 

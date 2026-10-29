@@ -16,7 +16,7 @@
 | Sessions down after `systemctl restart` | Expected: restart sends AdminDown | Use `systemctl reload` with `--pin` |
 | Reload fails: `pinned state does not fit this object` | Upgrade changed the program layout, or `--max-sessions` changed | Run `systemctl restart xdp-bfd` |
 | Some sessions go down 30 s after a reload | FRR 10.7 or earlier re-offloads only about 58 | Re-add them through `vtysh`; see [Limitations](Limitations) |
-| `came without an interface` in the log | bfdd ran the sessions in software before the engine connected | Start xdp-bfd before FRR; see [Limitations](Limitations) |
+| `came without an interface` in the log | bfdd ran the sessions in software before the engine connected | Restart FRR while xdp-bfd is running; see [Limitations](Limitations) |
 
 ## Session stays Down
 
