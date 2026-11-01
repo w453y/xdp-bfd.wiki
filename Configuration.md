@@ -71,7 +71,7 @@ Authentication requires FRR 10.8 or later; see [Requirements](Requirements). Key
 
 Configure authentication in FRR with a key chain. xdp-bfd receives the keys and their lifetimes from bfdd, and performs key rollover itself.
 
-Each key must set its algorithm explicitly: `hmac-sha-1` for keyed SHA1, or `cleartext` for a simple password. bfdd ignores a key without one, and the session then runs unauthenticated.
+Each key must set its algorithm explicitly: `hmac-sha-1` for keyed SHA1, or `cleartext` for a simple password. bfdd cannot use a key without one. If no key in the chain is usable, the session stays down, and bfdd logs `has keychain <name> but no key it can use`.
 
 ```
 key chain BFD-KEYS
