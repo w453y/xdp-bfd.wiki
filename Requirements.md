@@ -34,6 +34,7 @@ FRR 10.1.2 or later, with bfdd connected over TCP. Some features need a newer FR
 | Demand mode | No (2) | No (2) | Yes | Yes |
 | Authentication | No (2) | No (3) | Yes | Yes |
 | Data-plane capability negotiation | No | No | No | Yes |
+| Keyed SHA1 as RFC 5880 defines (`sha-1` keys) | No | No | No | Yes |
 
 1. bfdd offloads about 58 sessions each time it connects to the data plane; see [Limitations](Limitations).
 2. Not supported by bfdd in this release.

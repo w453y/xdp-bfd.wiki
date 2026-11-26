@@ -47,7 +47,7 @@ The first form serves FRR bfdd. The second runs one static session without FRR, 
 | Option | Values | Description |
 |---|---|---|
 | `--demand` | | Request demand mode. |
-| `--auth` | `<type>:<key-id>:<key>` | Authenticate the session. Type is `simple`, `keyed-sha1` or `meticulous-sha1`; key ID is 0-255. |
+| `--auth` | `<type>:<key-id>:<key>` | Authenticate the session. Type is `simple`, `keyed-sha1`, `meticulous-sha1`, `keyed-sha1-rfc` or `meticulous-sha1-rfc`; key ID is 0-255. The `-rfc` types use the RFC 5880 digest, as FRR does for a `sha-1` key, and take a key of at most 20 bytes; the others use the HMAC-SHA1 FRR uses for a `hmac-sha-1` key. |
 
 ### Other options
 

@@ -11,7 +11,7 @@
 
 ## Authentication
 
-- Keyed SHA1 and meticulous keyed SHA1 follow FRR bfdd, which computes an HMAC-SHA1 rather than the digest defined in RFC 5880. They interoperate with FRR, not with other implementations.
+- Keys with `cryptographic-algorithm hmac-sha-1` use an HMAC-SHA1 rather than the digest defined in RFC 5880, as FRR bfdd does. They interoperate with FRR, not with other implementations. `sha-1` keys use the RFC 5880 digest but require FRR master.
 - Keyed MD5 and meticulous keyed MD5 are not supported.
 
 ## Scale

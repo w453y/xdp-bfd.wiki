@@ -47,9 +47,9 @@ sudo systemctl restart frr xdp-bfd
 
 ## Authenticated session never comes up
 
-1. Each key in the key chain must set `cryptographic-algorithm`; see [Configuration](Configuration#configuring-authentication). Without a usable key, bfdd logs `has keychain <name> but no key it can use`. If FRR rejects `cryptographic-algorithm hmac-sha-1` with a validation error, it was built without OpenSSL.
+1. Each key in the key chain must set `cryptographic-algorithm`; see [Configuration](Configuration#configuring-authentication). Without a usable key, bfdd logs `has keychain <name> but no key it can use`. If FRR rejects `cryptographic-algorithm sha-1` or `hmac-sha-1` with a validation error, it was built without OpenSSL. If it does not accept `sha-1` at all, the FRR release does not have it; see [Requirements](Requirements).
 2. FRR must be 10.8 or later. FRR 10.7 offloads the session without its keys, and xdp-bfd will not run it unauthenticated; earlier releases have no BFD authentication.
-3. The remote system must be FRR; see [Limitations](Limitations).
+3. Both ends must use the same keyed SHA1 algorithm. With `hmac-sha-1` the remote system must be FRR using `hmac-sha-1`; to work with other implementations, use `sha-1` on both ends. See [Configuration](Configuration#configuring-authentication).
 4. Check `auth-bad` and `auth-mismatch` in the snapshot. `auth-bad` indicates a key mismatch; `auth-mismatch` indicates authentication is configured on only one side.
 
 ## Sessions up, but not offloaded

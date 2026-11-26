@@ -29,7 +29,7 @@
 
 ## Deviations
 
-**1. Keyed SHA1 digest (RFC 5880 section 6.7.4).** The digest is computed as HMAC-SHA1 over the packet, as FRR bfdd computes it, rather than SHA1 over the packet with the key in place. Keyed SHA1 sessions interoperate with FRR.
+**1. Keyed SHA1 digest with `hmac-sha-1` keys (RFC 5880 section 6.7.4).** For a key with `cryptographic-algorithm hmac-sha-1`, the digest is computed as HMAC-SHA1 over the packet, as FRR bfdd computes it, rather than SHA1 over the packet with the key in place. These sessions interoperate with FRR only. Keys with `cryptographic-algorithm sha-1` use the digest RFC 5880 defines.
 
 **2. Final packets (RFC 5880 section 6.8.7).** Polls are answered up to 32 per session in each 100 ms. A Poll sequence from a conforming peer stays well below this.
 

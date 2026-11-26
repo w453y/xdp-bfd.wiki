@@ -67,11 +67,16 @@ With FRR 10.7 and earlier, see [Limitations](Limitations) before relying on relo
 
 ## Configuring authentication
 
-Authentication requires FRR 10.8 or later; see [Requirements](Requirements). Keyed SHA1 also requires FRR built with OpenSSL: `show version` lists `--with-crypto=openssl` among the configure options. Otherwise FRR rejects `cryptographic-algorithm hmac-sha-1`, together with the rest of the configuration loaded with it. Simple password authentication works with any build.
+Authentication requires FRR 10.8 or later; see [Requirements](Requirements). Keyed SHA1 also requires FRR built with OpenSSL: `show version` lists `--with-crypto=openssl` among the configure options. Otherwise FRR rejects `cryptographic-algorithm sha-1` and `hmac-sha-1`, together with the rest of the configuration loaded with it. Simple password authentication works with any build.
 
 Configure authentication in FRR with a key chain. xdp-bfd receives the keys and their lifetimes from bfdd, and performs key rollover itself.
 
-Each key must set its algorithm explicitly: `hmac-sha-1` for keyed SHA1, or `cleartext` for a simple password. bfdd cannot use a key without one. If no key in the chain is usable, the session stays down, and bfdd logs `has keychain <name> but no key it can use`.
+Each key must set its algorithm explicitly: `sha-1` or `hmac-sha-1` for keyed SHA1, or `cleartext` for a simple password. bfdd cannot use a key without one. If no key in the chain is usable, the session stays down, and bfdd logs `has keychain <name> but no key it can use`.
+
+The two keyed SHA1 algorithms compute different digests, and both ends of a session must use the same one:
+
+- `sha-1` computes the digest defined in RFC 5880 and interoperates with other BFD implementations. It requires FRR master; see [Requirements](Requirements). The key is at most 20 bytes.
+- `hmac-sha-1` computes an HMAC-SHA1, as FRR releases do. It interoperates only with FRR using `hmac-sha-1`.
 
 ```
 key chain BFD-KEYS
@@ -93,7 +98,7 @@ exit
 
 `authentication algorithm meticulous` selects meticulous keyed SHA1; omit it for keyed SHA1. Lifetimes are optional. To roll over, add the next key with overlapping lifetimes.
 
-Keyed SHA1 interoperates with FRR peers only; see [Limitations](Limitations).
+To change existing sessions from `hmac-sha-1` to `sha-1`, change the key on both ends; the session goes down until both use the same algorithm.
 
 ## Configuring echo
 
