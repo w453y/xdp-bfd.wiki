@@ -41,7 +41,7 @@ If the engine is killed without `--pin`, the XDP program is detached and peers d
 
 The packaged service runs as the unprivileged `xdp-bfd` user with only the capabilities it needs, under systemd sandboxing. It gives up `CAP_SYS_NICE` and `CAP_CHOWN` once it no longer needs them.
 
-With a Unix socket data-plane connection, use `--dp-peer` so only the bfdd account can connect.
+Over TCP, the engine accepts the data-plane connection only from root, its own account and the bfdd account: `frr`, or the account given with `--dp-peer`. With a Unix socket, use `--dp-peer` so only the bfdd account can connect.
 
 ## Debugging tool
 

@@ -11,12 +11,14 @@ sudo journalctl -u xdp-bfd -b
 ```
 kernel-tx: XDP attached to eth0 (native mode, link)
 dplane: listening on 127.0.0.1:50700 (bfdd: ipv4c:127.0.0.1:50700)
+dplane: accepting root and uid 999
 dplane: bfdd connected
 ```
 
 | Line | Meaning |
 |---|---|
 | `XDP attached to eth0 (native mode ...)` | The program is attached in the driver. `generic mode` means the driver lacks native XDP; sessions still work. |
+| `dplane: accepting root and uid 999` | Over TCP, the accounts that may connect: root and bfdd's. |
 | `dplane: bfdd connected` | bfdd is offloading sessions. Without it, bfdd runs every session in software. |
 
 ## Confirm the connection from FRR

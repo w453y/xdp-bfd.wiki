@@ -18,7 +18,7 @@ The first form serves FRR bfdd. The second runs one static session without FRR, 
 | Option | Values | Default | Description |
 |---|---|---|---|
 | `--dplane` | port, or socket path | none | Listen for bfdd on `127.0.0.1:<port>` or on a Unix socket. A Unix socket requires FRR 10.8 or later. |
-| `--dp-peer` | user name or UID | none | With a Unix socket, the account bfdd runs as. The socket is owned by it and only it may connect. |
+| `--dp-peer` | user name or UID | `frr` over TCP | The account bfdd runs as. Over TCP, root, the engine's own account and this account may connect. With a Unix socket, the socket is owned by this account and only it and root may connect. |
 | `--dp-hold` | 0-86400 seconds | 0 | Keep sessions running this long after bfdd disconnects. They are adopted again when bfdd reconnects. |
 | `--pin` | bpffs directory | none | Keep the XDP program and session state in this directory, so a new engine can take over without session loss. Requires `--dp-hold` and `--kernel-tx`. |
 

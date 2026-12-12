@@ -104,6 +104,22 @@ To change existing sessions from `hmac-sha-1` to `sha-1`, change the key on both
 
 Configure echo in FRR as usual. The peer must forward IPv4 traffic, because IPv4 echo packets are addressed to the sender itself and return only through the peer's forwarding. xdp-bfd sends echo no faster than the peer's Required Min Echo RX Interval.
 
+Echo measures the path only. Losing echo packets never takes a session down; sessions go down on control packets alone.
+
+## bfdd in a container
+
+Over TCP the engine admits only root, its own account and the host's `frr` account. If bfdd runs in a container under another UID, give that UID with `--dp-peer`:
+
+```
+--dp-peer 100
+```
+
+The engine logs the accounts it admits at start:
+
+```
+dplane: accepting root and uid 999
+```
+
 ## Tuning
 
 The defaults suit most deployments. All options are described in [Command reference](Command-reference).

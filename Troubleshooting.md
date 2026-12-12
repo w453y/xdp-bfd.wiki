@@ -6,6 +6,9 @@
 |---|---|---|
 | Session stays Down | Peer not configured on the remote side | Configure the peer on both ends |
 | All sessions Down; `show bfd distributed` shows `File descriptor: -1` | Engine not running | Start xdp-bfd |
+| bfdd never connects; `control connection from uid N, only root and uid M may connect` in the log | bfdd runs under another account, as in a container | Add `--dp-peer N`; see [Configuration](Configuration#bfdd-in-a-container) |
+| `no frr account; only root may connect` in the log | The host has no `frr` account | Add `--dp-peer` with bfdd's account |
+| `refused: lid=N has the same addresses on another interface or VRF` in the log | Two sessions with the same addresses on different interfaces or VRFs | Give them different local addresses; see [Limitations](Limitations) |
 | bfdd cannot connect; port 50700 in use | Port taken as an ephemeral port before it was reserved | See [Port 50700 in use](#port-50700-in-use) |
 | `dplane: session table full` in the log | More sessions than `--max-sessions` | Raise `--max-sessions` |
 | Only about 58 sessions offloaded; `Output full events` above 0 | FRR 10.7 or earlier loses sessions on connect | Re-add the others through `vtysh`; see [Limitations](Limitations) |

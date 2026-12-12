@@ -14,6 +14,10 @@
 - Keys with `cryptographic-algorithm hmac-sha-1` use an HMAC-SHA1 rather than the digest defined in RFC 5880, as FRR bfdd does. They interoperate with FRR, not with other implementations. `sha-1` keys use the RFC 5880 digest but require FRR master.
 - Keyed MD5 and meticulous keyed MD5 are not supported.
 
+## Sessions
+
+- Two sessions with the same local and peer addresses on different interfaces or VRFs cannot both be offloaded. The first keeps running; the second is refused and the engine does not run it. This includes the same link-local pair on two interfaces.
+
 ## Scale
 
 - Up to 8192 sessions per host, 1024 by default; see `--max-sessions`.
@@ -25,6 +29,7 @@
 
 ## Behaviour that differs from FRR bfdd
 
+- Echo measures the path only. Losing echo packets never takes a session down, as it does in FRR bfdd.
 - Demand-mode sessions verify the path at least every `--demand-poll-us` (1 s by default). FRR bfdd never does. Set `--demand-poll-us 0` for bfdd's behaviour.
 - Rate limits apply to Poll packets, echo packets and authenticated packets. They are set above what a conforming peer sends. See [Standards compliance](Standards-compliance).
 
